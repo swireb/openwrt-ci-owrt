@@ -14,9 +14,25 @@ find ./feeds/luci/modules/luci-mod-status/ -type f -name "10_system.js" -exec se
 #修改默认WIFI账号密码
 WIFI_UC="./package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc"
 ROUTER_TOOL="./package/emortal/luci-app-router-tool/root/etc/config/router-tool"
-for file in "$ROUTER_TOOL" "$WIFI_UC"; do
-	[ -f "$file" ] && sed -i "s/ssid '.*'/ssid '$WRT_SSID'/g; s/key '.*'/key '$WRT_WORD'/g" "$file"
-done
+if [ -n "$WRT_SSID" ] && [ -n "$WRT_WORD" ]; then
+	# 写入独立预设文件，确保禁用 luci-app-router-tool 时 mac80211.uc 仍可读取默认 WiFi 配置
+	mkdir -p ./files/etc/config
+	cat > ./files/etc/config/router-tool <<EOF
+config wireless 'defaults'
+	option ssid '$WRT_SSID'
+	option key '$WRT_WORD'
+EOF
+	[ -f "$ROUTER_TOOL" ] && sed -i "s/ssid '.*'/ssid '$WRT_SSID'/g; s/key '.*'/key '$WRT_WORD'/g" "$ROUTER_TOOL"
+	if [ -f "$WIFI_UC" ]; then
+		sed -i \
+			-e "s/ssid '.*'/ssid '$WRT_SSID'/g" \
+			-e "s/key '.*'/key '$WRT_WORD'/g" \
+			-e "s/'OWRT'/'$WRT_SSID'/g" \
+			-e "s/'12345678'/'$WRT_WORD'/g" \
+			-e "s/return substr(hostname, 0, size) + '-' + suffix;/return preset ? preset.ssid : substr(hostname, 0, size) + '-' + suffix;/" \
+			"$WIFI_UC"
+	fi
+fi
 
 CFG_FILE="./package/base-files/files/bin/config_generate"
 #修改默认IP地址
