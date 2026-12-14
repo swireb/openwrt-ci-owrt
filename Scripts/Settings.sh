@@ -67,3 +67,16 @@ if [[ "${WRT_TARGET^^}" == *"QUALCOMMAX"* ]]; then
 		echo "qualcommax set up nowifi successfully!"
 	fi
 fi
+
+#预置 OpenClash Meta (Mihomo) arm64 内核，绕过上游 Makefile $$CORE_ARCH 展开 Bug
+if [[ "$WRT_TEST" != "true" ]] && grep -q '^CONFIG_PACKAGE_luci-app-openclash=y$' ./.config; then
+	OC_CORE_DIR="./files/etc/openclash/core"
+	OC_TMP=$(mktemp -d)
+	mkdir -p "$OC_CORE_DIR"
+	curl -fsSL --retry 3 --connect-timeout 30 -o "$OC_TMP/clash_meta.tar.gz" \
+		"https://raw.githubusercontent.com/vernesong/OpenClash/core/master/meta/clash-linux-arm64.tar.gz"
+	tar -xzf "$OC_TMP/clash_meta.tar.gz" -C "$OC_TMP" clash
+	install -m 0755 "$OC_TMP/clash" "$OC_CORE_DIR/clash_meta"
+	rm -rf "$OC_TMP"
+	echo "openclash clash_meta core pre-bundled successfully!"
+fi
